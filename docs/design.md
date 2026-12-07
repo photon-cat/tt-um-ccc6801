@@ -146,8 +146,8 @@ the next falling edge plus the minimum of that delay: a full clock period at the
   address the address unit computes in the idle pass, e.g. the next one). The device must latch
   the address, type and write data of the last active pass, can keep READY low as long as it
   needs, and must have that read data valid at the edge where it raises READY again. READY itself
-  has the same setup time as the read data. A device can also hold READY low by default and raise
-  it only once the data is on `uio_in` (one idle pass per access, works with a free-running clock).
+  has the same setup time as the read data, so READY does not remove the minimum phase-15 low
+  time (see "GF180 timing").
 * Alternatively the device owns the clock (the TT demo board's RP2040 does) and simply holds the
   clock low in phase 15 for as long as the access takes. It needs no READY, and E cycles stay
   exactly 16 clocks for the purposes of counting.
@@ -304,7 +304,8 @@ Declared clock: 72 ns (13.89 MHz) with at least 57.6 ns high: +1.2 ns setup slac
 The read turnaround is not covered by the SDC's input model (inputs at 65 % of the period, i.e.
 before the falling edge that completes the address): with a zero-delay device phase 15's low time
 must be at least 8.3 + 15.2 = 23.5 ns at ss (12 ns at tt) plus the device's and the TT mux's delays,
-so the device stretches it or uses READY. max_ss also reports 514 max-slew (worst 7.3 ns against
+and the interrupt lines changed in the same low time need 21.5 ns at ss, so the device stretches
+phase 15's low time (READY adds whole passes but does not shorten this). max_ss also reports 514 max-slew (worst 7.3 ns against
 the 3 ns limit, on resizer fanout buffers inside the critical path; within the 10 ns liberty table
 range) and one max-cap/max-fanout violation (the clock root buffer, 0.257 pF / 16 against 0.2 pF /
 10); none on a clock pin.

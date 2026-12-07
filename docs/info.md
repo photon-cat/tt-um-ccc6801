@@ -64,9 +64,10 @@ The declared clock is 13.89 MHz: 72 ns with the clock high for at least 57.6 ns 
 corner; E = 868 kHz with READY=1). The low time inside the tile needs only a few ns, but in phase
 15 the device has to answer within it: the address is complete only after the falling edge, so
 phase 15's low time must be at least clock-to-output + read-data setup + the device's own and the
-mux delays (23.5 ns at ss, 12 ns at tt for a zero-delay device). A free-running 80/20 clock does
-not leave that, so the device either stretches the low time of phase 15 (the RP2040 owns the
-clock) or holds READY low by default and raises it once the data is on uio. With the minimum high
+mux delays (23.5 ns at ss, 12 ns at tt for a zero-delay device; the interrupt lines, changed in
+the same low time, need 21.5 / 10.8 ns). A free-running 80/20 clock does not leave that at the
+slow corner, so the device stretches the low time of phase 15 (the RP2040 owns the clock); READY
+gives a slow device whole extra passes but does not remove this minimum. With the minimum high
 time in every phase and phase 15 stretched, E reaches about 1.04 MHz at the slow corner and about
 2 MHz at the typical corner. The loopback (LBI -> LBO) measures the round trip, but LBI's own setup
 time is near 0: it does not bound the read-data and READY setup in this table.
