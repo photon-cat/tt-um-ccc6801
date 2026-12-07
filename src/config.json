@@ -17,7 +17,11 @@
 
   "//": "CLOCK_PERIOD - Increase this in case you are getting setup time violations.",
   "//": "The value is in nanoseconds, so 20ns == 50MHz.",
-  "CLOCK_PERIOD": 50,
+  "CLOCK_PERIOD": 60,
+
+  "//": "tt6801: outputs are falling-edge flops; tt6801.sdc gives the clock an 80 % high time.",
+  "PNR_SDC_FILE": "dir::tt6801.sdc",
+  "SIGNOFF_SDC_FILE": "dir::tt6801.sdc",
 
   "//": "Hold slack margin - Increase them in case you are getting hold violations.",
   "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,

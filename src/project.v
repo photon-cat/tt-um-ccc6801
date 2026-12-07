@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 ccc-emulator project
+ * Copyright (c) 2026 Jacob Armstrong
  * SPDX-License-Identifier: Apache-2.0
  *
  * Tiny Tapeout wrapper for tt6801, an MC6801-instruction-set CPU with a serial bus.
@@ -9,14 +9,17 @@
  *   ui_in[2]  NMI     rising edge, vector $FFFC
  *   ui_in[3]  IRQ2    level, active high, vector $FFF0 + 2*VSEL (timer / SCI sources)
  *   ui_in[5:4] VSEL   IRQ2 vector select: 0 $FFF0 SCI, 1 $FFF2 TOF, 2 $FFF4 OCF, 3 $FFF6 ICF
- *   uio_in[7:0] D     read data (all uio pins are inputs)
+ *   ui_in[7]  LBI     loopback input (timing calibration), echoed on uo_out[7]
+ *   uio_in[7:0] D     read data (all uio pins are inputs), captured at the rising edge ending phase 15
  *   uo_out[0] AO      serial address of the next bus cycle, LSB first, phases 0..15
  *   uo_out[1] DO      serial write data, LSB first, phases 8..15
  *   uo_out[3:2] BT    next bus cycle type: 0 internal, 1 read, 2 write, 3 opcode fetch
  *   uo_out[4] E       high in phases 0..7 of every active pass (one pulse per E cycle)
  *   uo_out[5] PH15    high in the last clock of every pass (READY is sampled at its end)
  *   uo_out[6] LIC     the active pass is the last cycle of an instruction
- *   uo_out[7] 0
+ *   uo_out[7] LBO     ui_in[7] captured at a rising edge, launched at the next falling edge
+ * Every uo_out pin is a flip-flop clocked by the FALLING edge: the value of phase ph appears
+ * clock -> Q after the falling edge inside phase ph and holds until the next falling edge.
  */
 `default_nettype none
 
@@ -51,10 +54,17 @@ module tt_um_photon_cat_ccc6801 (
       .lic    (lic)
   );
 
-  assign uo_out  = {1'b0, lic, bnd, e_out, btype, dout, ao};
+  // Latency-calibration loopback: ui_in[7] is captured at the rising edge like the read data and
+  // launched on uo_out[7] at the falling edge like every other output, so the bus master can
+  // measure its input setup and clock-to-output round trip through the TT mux on real silicon.
+  reg lb_in, lb_out;
+  always @(posedge clk) lb_in <= ui_in[7];
+  always @(negedge clk) lb_out <= lb_in;
+
+  assign uo_out  = {lb_out, lic, bnd, e_out, btype, dout, ao};
   assign uio_out = 8'h00;
   assign uio_oe  = 8'h00;
 
-  wire _unused = &{ena, ui_in[7:6], 1'b0};
+  wire _unused = &{ena, ui_in[6], 1'b0};
 
 endmodule

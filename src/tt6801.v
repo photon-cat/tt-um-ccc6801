@@ -1,6 +1,6 @@
 /*
  * tt6801: a bit-serial MC6801-instruction-set CPU core for one Tiny Tapeout tile.
- * Copyright (c) 2026 ccc-emulator project. SPDX-License-Identifier: Apache-2.0
+ * Copyright (c) 2026 Jacob Armstrong. SPDX-License-Identifier: Apache-2.0
  *
  * Architecture (see ../README.md for the full description and bus timing):
  *  - Every register is a circulating shift ring that rotates one bit per clock, LSB first:
@@ -15,12 +15,14 @@
  *  - Sequencing: opcode register IR + step counter, decoded combinationally (no microcode ROM).
  *    The number of active passes per instruction equals the MC6801 / MAME cycle table.
  *
- * Bus (one pass per E cycle, see README "Bus protocol"):
- *  - ao     : address of the next bus cycle, serial, bit ph at phase ph (LSB first)
- *  - dout   : write data of the next bus cycle, bit (ph-8) at phases 8..15
+ * Bus (one pass per E cycle, see README "Bus protocol"). All outputs are flip-flops launched by
+ * the falling clock edge of the phase they belong to; all inputs are used at rising edges only.
+ *  - ao     : address of the next bus cycle, serial, bit ph in phase ph (LSB first)
+ *  - dout   : write data of the next bus cycle, bit (ph-8) in phases 8..15
  *  - btype  : type of the next bus cycle: 0 internal, 1 read, 2 write, 3 opcode fetch
- *  - din    : read data of the current bus cycle, parallel, valid for the whole pass
- *  - ready  : sampled at the last clock of every pass; 1 = the next pass is an active (E) cycle
+ *  - din    : read data of the next bus cycle, parallel, captured at the pass boundary (the
+ *             rising edge that ends phase 15) and used from there for the whole next pass
+ *  - ready  : sampled at the pass boundary; 1 = the next pass is an active (E) cycle
  */
 `default_nettype none
 
@@ -70,16 +72,17 @@ module tt6801 (
   reg        ca, cb;                   // AU carries (adder, incrementer)
   reg        f1, f2;                   // DAA prescan results; f1 = MUL multiplier bit
 
-  // Read data of the current cycle is used up to phase 14; in phase 15 the device may already
-  // present the next cycle's data (it is loaded into IR at the pass boundary), so bit 7 is
-  // latched at the start of phase 15.
-  reg d7;
-  always @(posedge clk) d7 <= din[7];
+  // Read data: captured from the pins at one edge only, the pass boundary (the rising edge that
+  // ends phase 15), into dq; the datapath uses dq for the whole following pass. The only other
+  // users of the pins at that edge are IR and the start step of a new opcode (pad -> flop), so
+  // there is no combinational path from uio_in to any output.
+  reg [7:0] dq;
+  always @(posedge clk) if (bnd) dq <= din;
   wire p15 = (ph == 4'd15);
   wire [2:0] pl = ph[2:0];
-  wire din7  = p15 ? d7 : din[7];
-  wire din_n = p15 ? d7 : din[pl];     // read data, bit (ph mod 8)
-  wire din_l = din[pl + 3'd1];         // read data, next bit (right shifts; unused in phase 15)
+  wire din7  = dq[7];
+  wire din_n = dq[pl];                 // read data, bit (ph mod 8)
+  wire din_l = dq[pl + 3'd1];          // read data, next bit (right shifts; unused in phase 15)
 
   // ------------------------------------------------------------------ decode
   // AU
@@ -620,7 +623,7 @@ module tt6801 (
         endcase
       end
       if (tap & p8)    {fh_d, fi_r, fn_d, fz_d, fv_d, fc_d} = ra[5:0];
-      if (rti_cc & p8) {fh_d, fi_r, fn_d, fz_d, fv_d, fc_d} = din[5:0];
+      if (rti_cc & p8) {fh_d, fi_r, fn_d, fz_d, fv_d, fc_d} = dq[5:0];
       if (ccset) fi_r = 1'b1;
     end
   end
@@ -680,11 +683,27 @@ module tt6801 (
   end
 
   // ------------------------------------------------------------------ outputs
-  assign ao      = s_b;
-  assign dout    = res;
-  assign btype   = (act & ~tko) ? atype : 2'd0;
-  assign e_out   = act & ~ph[3];
-  assign bnd_out = bnd;
-  assign lic     = act & isl;
+  // Every output is a flip-flop launched by the FALLING clock edge in the phase it belongs to:
+  // the bit of phase ph is computed in the high half of phase ph (posedge flops -> logic, a
+  // half-cycle path) and appears at the pin after the falling edge, clock -> Q only. It stays
+  // until the falling edge of the next phase. Phase 15's outputs (A15, D7, BT, PH15) are thus
+  // on the pins while the device holds the clock low in phase 15, with the read data for the
+  // next cycle captured by the rising edge that ends it.
+  reg ao_q, do_q, e_q, bnd_q, lic_q;
+  reg [1:0] bt_q;
+  always @(negedge clk) begin
+    ao_q  <= s_b;
+    do_q  <= res;
+    bt_q  <= (act & ~tko) ? atype : 2'd0;
+    e_q   <= act & ~ph[3];
+    bnd_q <= bnd;
+    lic_q <= act & isl;
+  end
+  assign ao      = ao_q;
+  assign dout    = do_q;
+  assign btype   = bt_q;
+  assign e_out   = e_q;
+  assign bnd_out = bnd_q;
+  assign lic     = lic_q;
 
 endmodule

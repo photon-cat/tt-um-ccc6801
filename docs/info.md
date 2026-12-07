@@ -22,7 +22,7 @@ request IRQ2 whose vector is chosen with VSEL ($FFF0 + 2*VSEL, i.e. SCI, TOF, OC
 6801). SWI, WAI and RTI behave as on the 6801, including the one-instruction interrupt delay after
 CLI and TAP.
 
-Undocumented opcodes do not trap: each behaves as its neighbour in the opcode map (see README), and
+Undocumented opcodes do not trap: each behaves as its neighbour in the opcode map (see docs/design.md), and
 all of them terminate.
 
 ## How to test
@@ -32,19 +32,24 @@ The tile is a bus master on a serial bus. Per pass (phase 0..15, PH15 = uo[5] hi
 - uo[0] AO: address of the next bus cycle, bit *ph* in phase *ph* (LSB first);
 - uo[1] DO: write data, bit *ph*-8 in phases 8..15;
 - uo[3:2] BT: type of that cycle: 0 internal, 1 read, 2 write, 3 opcode fetch;
-- uo[4] E: high in phases 0..7 of an active pass; uo[6] LIC: last cycle of an instruction.
+- uo[4] E: high in phases 0..7 of an active pass; uo[6] LIC: last cycle of an instruction;
+- uo[7] LBO: ui[7] (LBI) as captured at the previous rising edge (timing calibration loopback).
 
-In phase 15 the address is complete: the device performs the access and must present the read
-data on uio[7:0] before the next rising clock edge, holding it through phase 14 of the next pass.
-READY (ui[0]) is sampled at that edge: 0 inserts an idle pass (no E cycle), so a slow device can
-either drive READY or simply stop the clock in phase 15 (the RP2040 can provide the clock itself).
+All uo pins are flip-flops on the *falling* clock edge: phase *ph*'s value appears shortly after
+the falling edge inside phase *ph* and holds for one full clock. After phase 15's falling edge the
+address is complete: the device performs the access and presents the read data on uio[7:0]
+before the rising edge that ends phase 15. The tile captures uio[7:0], READY (ui[0]) and the
+interrupt lines only at that edge. READY = 0 inserts an idle pass (no E cycle), so a slow device
+can either drive READY or simply hold the clock low in phase 15 (the RP2040 provides the clock
+itself). The clock may be asymmetric: the tile needs a minimum high time, the low time is free.
 After reset the tile reads the vector at $FFFE/$FFFF and starts.
 
 A minimal test: hold READY=1, return $01 (NOP) for every read except $FFFE/$FFFF, and watch an
 opcode fetch (BT=3) every second pass with the address counting up by one. The tile is signed off
-at 40 MHz (E = 2.5 MHz).
+at 40 MHz with the clock high for 20 ns of the 25 ns period (E = 2.5 MHz).
 
 ## External hardware
 
-A memory + I/O server on the bidirectional and output pins: the demo board RP2040 (sketch in
-hw/tt6801/rp2040/, untested), an FPGA, or any microcontroller fast enough for the wanted E rate.
+A memory + I/O server on the bidirectional and output pins: the demo board RP2040 (bus server in
+hw/tt6801/rp2040/, verified in simulation only), an FPGA, or any microcontroller fast enough for
+the wanted E rate.
