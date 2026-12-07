@@ -1,0 +1,57 @@
+# Tiny Tapeout project information
+project:
+  title:        "tt6801: bit-serial MC6801 CPU"      # Project title
+  author:       "ccc-emulator project"
+  discord:      ""
+  description:  "MC6801-instruction-set CPU, cycle-exact to the 6801 table, serial bus to an RP2040/FPGA memory+I/O server"
+  language:     "Verilog"
+  clock_hz:     40000000       # E = clk / 16 (2.5 MHz at 40 MHz), less with READY waits
+
+  # How many tiles your design occupies? A single tile is about 167x108 uM.
+  tiles: "1x1"          # Valid values: 1x1, 1x2, 2x2, 3x2, 4x2, 6x2 or 8x2
+
+  # Your top module name must start with "tt_um_". Make it unique by including your github username:
+  top_module:  "tt_um_ccc6801"
+
+  # List your project's source files here.
+  # Source files must be in ./src and you must list each source file separately, one per line.
+  # Don't forget to also update `PROJECT_SOURCES` in test/Makefile.
+  source_files:
+    - "project.v"
+    - "tt6801.v"
+
+# The pinout of your project. Leave unused pins blank. DO NOT delete or add any pins.
+# This section is for the datasheet/website. Use descriptive names (e.g., RX, TX, MOSI, SCL, SEG_A, etc.).
+pinout:
+  # Inputs
+  ui[0]: "READY"
+  ui[1]: "IRQ1"
+  ui[2]: "NMI"
+  ui[3]: "IRQ2"
+  ui[4]: "VSEL0"
+  ui[5]: "VSEL1"
+  ui[6]: ""
+  ui[7]: ""
+
+  # Outputs
+  uo[0]: "AO (serial address)"
+  uo[1]: "DO (serial write data)"
+  uo[2]: "BT0 (next cycle type)"
+  uo[3]: "BT1 (next cycle type)"
+  uo[4]: "E"
+  uo[5]: "PH15 (pass boundary)"
+  uo[6]: "LIC (last instruction cycle)"
+  uo[7]: ""
+
+  # Bidirectional pins
+  uio[0]: "D0 (read data in)"
+  uio[1]: "D1 (read data in)"
+  uio[2]: "D2 (read data in)"
+  uio[3]: "D3 (read data in)"
+  uio[4]: "D4 (read data in)"
+  uio[5]: "D5 (read data in)"
+  uio[6]: "D6 (read data in)"
+  uio[7]: "D7 (read data in)"
+
+# Do not change!
+yaml_version: 6

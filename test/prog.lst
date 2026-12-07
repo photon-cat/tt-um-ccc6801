@@ -1,0 +1,64 @@
+------- FILE prog.asm LEVEL 1 PASS 2
+      1  10000 ????						; Self-checking program for the cocotb test (test.py). Results go to $80-$8F; the program ends by
+      2  10000 ????						; writing $A5 to $0FFF. Writing to $0F00 sets the testbench's IRQ1 line to (data != 0).
+      3  10000 ????						; Assemble: dasm prog.asm -f3 -oprog.bin   (the bytes are embedded in test.py)
+      4  10000 ????				       processor	6803
+      5  f000					      org	$F000
+      6  f000		       8e 00 ff    reset      lds	#$00FF
+      7  f003		       ce 00 80 	      ldx	#$0080
+      8  f006		       86 12		      ldaa	#$12
+      9  f008		       c6 34		      ldab	#$34
+     10  f00a		       3d		      mul		; D = $03A8
+     11  f00b		       ed 00		      std	0,x	; $80 $81
+     12  f00d		       86 45		      ldaa	#$45
+     13  f00f		       8b 38		      adda	#$38	; $7D
+     14  f011		       19		      daa		; $83
+     15  f012		       a7 02		      staa	2,x	; $82
+     16  f014		       cc 12 34 	      ldd	#$1234
+     17  f017		       c3 f0 0f 	      addd	#$F00F	; $0243, C=1
+     18  f01a		       dd 83		      std	$83	; $83 $84
+     19  f01c		       07		      tpa		; flags after ADDD
+     20  f01d		       97 8a		      staa	$8A
+     21  f01f		       c6 0a		      ldab	#10
+     22  f021		       4f		      clra
+     23  f022		       8b 03	   loop       adda	#3
+     24  f024		       5a		      decb
+     25  f025		       26 fb		      bne	loop	; A = $1E
+     26  f027		       97 85		      staa	$85
+     27  f029		       bd f0 5b 	      jsr	sub	; A = $3C
+     28  f02c		       97 86		      staa	$86
+     29  f02e		       ce 10 00 	      ldx	#$1000
+     30  f031		       df 8b		      stx	$8B
+     31  f033		       de 8b		      ldx	$8B
+     32  f035		       08		      inx
+     33  f036		       df 8d		      stx	$8D	; $1001
+     34  f038		       37		      pshb		; B = 0
+     35  f039		       c6 7f		      ldab	#$7F
+     36  f03b		       33		      pulb		; B = 0 again
+     37  f03c		       d7 8f		      stab	$8F
+     38  f03e		       7f 00 87 	      clr	$87	; IRQ counter
+     39  f041		       0e		      cli
+     40  f042		       86 01		      ldaa	#1
+     41  f044		       b7 0f 00 	      staa	$0F00	; testbench raises IRQ1
+     42  f047		       96 87	   wait       ldaa	$87
+     43  f049		       27 fc		      beq	wait
+     44  f04b		       0f		      sei
+     45  f04c		       3f		      swi		; handler stores $5A at $88
+     46  f04d		       86 c3		      ldaa	#$C3
+     47  f04f		       44		      lsra		; $61, C=1
+     48  f050		       46		      rora		; $B0
+     49  f051		       47		      asra		; $D8
+     50  f052		       97 89		      staa	$89
+     51  f054		       86 a5		      ldaa	#$A5
+     52  f056		       b7 0f ff 	      staa	$0FFF	; done
+     53  f059		       20 fe	   end	      bra	end
+     54  f05b		       48	   sub	      asla
+     55  f05c		       39		      rts
+     56  f05d		       7c 00 87    isr	      inc	$87
+     57  f060		       7f 0f 00 	      clr	$0F00	; testbench drops IRQ1
+     58  f063		       3b		      rti
+     59  f064		       86 5a	   swih       ldaa	#$5A
+     60  f066		       97 88		      staa	$88
+     61  f068		       3b		      rti
+     62  fff8					      org	$FFF8
+     63  fff8		       f0 5d f0 64*	      dc.w	isr, swih, reset, reset

@@ -1,0 +1,12 @@
+# Area estimate: yosys + abc on sky130_fd_sc_hd (typical corner), roughly what LibreLane's Yosys.Synthesis does.
+read_verilog -defer ../src/tt6801.v ../src/project.v
+hierarchy -check -top tt_um_ccc6801
+synth -flatten -top tt_um_ccc6801
+opt_clean -purge
+dfflibmap -liberty LIB
+opt
+abc -liberty LIB -D 20000
+opt_clean -purge
+hilomap -hicell sky130_fd_sc_hd__conb_1 HI -locell sky130_fd_sc_hd__conb_1 LO
+tee -o stat.txt stat -liberty LIB
+write_verilog -noattr netlist.v
