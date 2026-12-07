@@ -125,14 +125,23 @@ struct RtlCpu {
     return (uint32_t)(rng >> 16);
   }
 
+  // The tile captures uio_in only at the pass boundary (the rising edge that ends phase 15): the
+  // device drives the read data there and random junk at every other edge, so any use of the
+  // pins outside the capture edge shows up as a mismatch.
+  // With READY low the data is needed only at the boundary where READY is high again.
+  bool junk = true;
+  uint32_t jx = 0x2545F491u;
   void apply_inputs() {
     m->ui_in = (ready ? 1 : 0) | (pin_irq1 ? 2 : 0) | (pin_nmi ? 4 : 0) | (pin_irq2 ? 8 : 0) | ((pin_vsel & 3) << 4);
-    m->uio_in = din;
+    jx ^= jx << 13; jx ^= jx >> 17; jx ^= jx << 5;
+    m->uio_in = (!junk || (RTL(ph) == 15 && ready)) ? din : (uint8_t)jx;
   }
+  // one tile clock: the rising edge (state, read-data capture), then the falling edge that
+  // launches the new phase's outputs; uo_out then shows phase RTL(ph)
   void edge() {
     apply_inputs();
-    m->clk = 0; m->eval();
     m->clk = 1; m->eval();
+    m->clk = 0; m->eval();
     clocks++;
   }
 
@@ -239,8 +248,10 @@ struct RtlCpu {
         l_done = true;
         last_l_fetch = (type == 3);
       }
+      // read data after a write or an internal cycle is "don't care": the device drives junk
       if (type == 1 || type == 3) din = bus_read((uint16_t)aoacc, type == 3);
-      else if (type == 2) bus_write((uint16_t)aoacc, (uint8_t)doacc);
+      else if (type == 2) { bus_write((uint16_t)aoacc, (uint8_t)doacc); if (junk) din = (uint8_t)rand32(); }
+      else if (junk) din = (uint8_t)rand32();
       bool wl = RTL(wloop);
       if (RTL(nxtl) || wl) {
         pause = true;

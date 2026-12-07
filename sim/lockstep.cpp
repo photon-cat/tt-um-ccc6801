@@ -23,7 +23,7 @@
 #include "rtlcpu.h"
 
 double sc_time_stamp() { return 0; }
-#include "../../../core/m6801.cpp"   // the reference: `cpu`, `bus`, cpu_* C API
+#include "core/m6801.cpp"   // the reference (from $CCC_EMULATOR): `cpu`, `bus`, cpu_* C API
 
 using tt::Access;
 using tt::Regs;
