@@ -3,7 +3,7 @@ project:
   title:        "ccc6801"                                  # Project title
   author:       "Jacob Armstrong"
   discord:      ""
-  description:  "The 6801 CPU for engine control: a bit-serial MC6801 that runs GM C3 engine computer firmware, with memory and I/O on an external RP2040 or FPGA"
+  description:  "The 6801 CPU in the GM Computer Command Control ECM: a bit-serial MC6801 that runs the original engine control firmware, with memory and I/O on an external RP2040 or FPGA"
   language:     "Verilog"
   clock_hz:     13888889       # 72 ns, clock high >= 57.6 ns (80 %): met at every corner (max_ss +1.2 ns; limit 70.5 ns). E = clk / 16. Phase 15 low stretched for reads (docs/info.md)
 
