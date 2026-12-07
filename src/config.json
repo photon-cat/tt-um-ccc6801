@@ -17,13 +17,7 @@
 
   "//": "CLOCK_PERIOD - Increase this in case you are getting setup time violations.",
   "//": "The value is in nanoseconds, so 20ns == 50MHz.",
-  "CLOCK_PERIOD": 25,
-
-  "//": "tt6801: 40 MHz (E = 2.5 MHz) closes setup in all corners; the template's 20 ns fails the",
-  "//": "ss corner on the combinational DO output path. Post-GRT repair reduces max-slew violations.",
-  "RUN_POST_GRT_DESIGN_REPAIR": 1,
-  "DESIGN_REPAIR_MAX_SLEW_PCT": 30,
-  "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 30,
+  "CLOCK_PERIOD": 50,
 
   "//": "Hold slack margin - Increase them in case you are getting hold violations.",
   "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
@@ -61,16 +55,16 @@
 
   "GRT_ALLOW_CONGESTION": 1,
 
-  "IO_PIN_H_LENGTH": 2,
-  "IO_PIN_V_LENGTH": 2,
+  "FP_IO_HLENGTH": 2,
+  "FP_IO_VLENGTH": 2,
 
-  "PDN_VPITCH": 38.87,
+  "FP_PDN_VPITCH": 38.87,
 
   "//": "Clock",
   "RUN_CTS": 1,
 
   "//": "Don't generate power rings",
-  "PDN_MULTILAYER": 0,
+  "FP_PDN_MULTILAYER": 0,
 
   "//": "MAGIC_DEF_LABELS may cause issues with LVS",
   "MAGIC_DEF_LABELS": 0,

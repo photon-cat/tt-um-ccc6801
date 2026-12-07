@@ -1,4 +1,4 @@
-// RtlCpu: the Verilated tt_um_ccc6801 tile plus a bus device that serves its serial bus protocol
+// RtlCpu: the Verilated tt_um_photon_cat_ccc6801 tile plus a bus device that serves its serial bus protocol
 // from a 64 KB memory image and host callbacks (the same memory model as core/m6801.cpp).
 //
 // Bus device: one active pass (16 clk) = one E cycle. During a pass the tile shifts out the address
@@ -24,11 +24,11 @@
 #include <cstring>
 #include <vector>
 
-#include "Vtt_um_ccc6801.h"
-#include "Vtt_um_ccc6801___024root.h"
+#include "Vtt_um_photon_cat_ccc6801.h"
+#include "Vtt_um_photon_cat_ccc6801___024root.h"
 #include "verilated.h"
 
-#define RTL(x) (m->rootp->tt_um_ccc6801__DOT__cpu__DOT__##x)
+#define RTL(x) (m->rootp->tt_um_photon_cat_ccc6801__DOT__cpu__DOT__##x)
 
 namespace tt {
 
@@ -59,7 +59,7 @@ static inline bool mame_illegal(uint8_t op) {
 }
 
 struct RtlCpu {
-  Vtt_um_ccc6801 *m;
+  Vtt_um_photon_cat_ccc6801 *m;
   uint8_t mem[0x10000], attr[0x10000], hit[0x10000];
   read_cb rd = nullptr;
   write_cb wr = nullptr;
@@ -107,7 +107,7 @@ struct RtlCpu {
   std::vector<Access> *log = nullptr;
 
   RtlCpu() {
-    m = new Vtt_um_ccc6801;
+    m = new Vtt_um_photon_cat_ccc6801;
     memset(mem, 0, sizeof mem);
     memset(attr, 0, sizeof attr);
     memset(hit, 0, sizeof hit);

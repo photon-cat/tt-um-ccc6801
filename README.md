@@ -1,6 +1,6 @@
 # tt6801: the CCC ECM's 6801 CPU in one Tiny Tapeout tile
 
-`tt_um_ccc6801` is a CPU for the Motorola MC6801/6803 instruction set, small enough for a single
+`tt_um_photon_cat_ccc6801` is a CPU for the Motorola MC6801/6803 instruction set, small enough for a single
 sky130 Tiny Tapeout tile (1x1, 161 x 111.52 um). It runs the open CCC firmware
 (`firmware/ccc/`) on the parent project's 1228330 ECM board model with a bus trace that is
 cycle-identical to MAME's 6801 core. Nothing has been submitted to Tiny Tapeout.
@@ -223,7 +223,7 @@ MAME's core running the same image), the E-cycle count to the final write (276 =
 the 3 uncounted reset cycles), PH15 alignment and LIC pulses.
 
 * RTL: `cd hw/tt6801/test && make` -> PASS (done after 276 E cycles, 17 wait passes).
-* Gate level, all three hardened netlists (`runs/wokwi`, `runs/p25`, `runs/p25r`; the last one is in `test/`): `cp runs/p25r/final/pnl/tt_um_ccc6801.pnl.v
+* Gate level, all three hardened netlists (`runs/wokwi`, `runs/p25`, `runs/p25r`; the last one is in `test/`): `cp runs/p25r/final/pnl/tt_um_photon_cat_ccc6801.pnl.v
   test/gate_level_netlist.v && make GATES=yes PDK_ROOT=~/.ciel` -> PASS, same results and count.
 
 ### Running the tests
@@ -264,7 +264,7 @@ cd hw/tt6801 && ./harden.sh final                                   # src/config
 | Hold WNS, worst of 9 corners | +0.134 ns (ff) | +0.135 ns | +0.134 ns |
 | Max-slew violations, nom tt / nom ss / max ss | 11 / 311 / 388 | 11 / 331 / 377 | 11 / 121 / 144 |
 | Max-cap / max-fanout violations | 1 / 1 | 0 / 1 | 0 / 1 |
-| GDS | `runs/wokwi/final/gds/tt_um_ccc6801.gds` | `runs/p25/final/gds/...` | `runs/p25r/final/gds/tt_um_ccc6801.gds` |
+| GDS | `runs/wokwi/final/gds/tt_um_photon_cat_ccc6801.gds` | `runs/p25/final/gds/...` | `runs/p25r/final/gds/tt_um_photon_cat_ccc6801.gds` |
 
 * Template config (50 MHz): the only setup violation at the slow corner is the combinational output
   path step -> decode -> DU -> DO pin (17.4 ns at ss against 20 ns minus the template's 4 ns output
@@ -304,7 +304,7 @@ that shifts AO/DO in and hands the CPU complete passes is the way to real time.
 
 | Path | |
 |---|---|
-| `src/tt6801.v`, `src/project.v` | the core and the TT wrapper (`tt_um_ccc6801`) |
+| `src/tt6801.v`, `src/project.v` | the core and the TT wrapper (`tt_um_photon_cat_ccc6801`) |
 | `src/config.json`, `info.yaml`, `docs/info.md` | TT project files (template config unchanged) |
 | `harden.sh`, `runs/` | LibreLane hardening and its runs |
 | `synth/` | quick yosys area estimate |

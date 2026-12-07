@@ -1,5 +1,5 @@
 #!/bin/sh
-# Harden tt_um_ccc6801 for one Tiny Tapeout sky130 tile with LibreLane 3.0.17 in Docker, the way
+# Harden tt_um_photon_cat_ccc6801 for one Tiny Tapeout sky130 tile with LibreLane 3.0.17 in Docker, the way
 # tt-gds-action (ttsky) does: src/config.json (TT template) merged with what
 # `tt_tool.py --create-user-config` adds (DESIGN_NAME, VERILOG_FILES, DIE_AREA of a 1x1 tile,
 # the TT 1x1 DEF template, power pins, met4 routing limit), then `python -m librelane --dockerized`.
@@ -20,7 +20,7 @@ def load(p):   # the TT config files repeat the "//" comment key; keep the last 
 cfg = load(f"{here}/src/config.json")
 cfg.pop("//", None)
 user = {
-    "DESIGN_NAME": "tt_um_ccc6801",
+    "DESIGN_NAME": "tt_um_photon_cat_ccc6801",
     "VERILOG_FILES": ["dir::project.v", "dir::tt6801.v"],
     "DIE_AREA": "0 0 161 111.52",
     "FP_DEF_TEMPLATE": "dir::../../_ext/tt-support-tools/tech/sky130A/def/tt_block_1x1_pg.def",

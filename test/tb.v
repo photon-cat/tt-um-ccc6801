@@ -28,7 +28,7 @@ module tb ();
 `endif
 
   // The tt6801 tile:
-  tt_um_ccc6801 user_project (
+  tt_um_photon_cat_ccc6801 user_project (
 
       // Include power ports for the Gate Level test:
 `ifdef GL_TEST

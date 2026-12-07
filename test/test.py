@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: © 2026 ccc-emulator project
 # SPDX-License-Identifier: Apache-2.0
-"""cocotb test of tt_um_ccc6801 (RTL, or the gate-level netlist with GATES=yes).
+"""cocotb test of tt_um_photon_cat_ccc6801 (RTL, or the gate-level netlist with GATES=yes).
 
 The testbench is the bus device: it follows the serial bus protocol on the pins only (no internal
 signals), so the same test runs on the hardened netlist. It runs the self-checking program in

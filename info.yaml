@@ -1,17 +1,17 @@
 # Tiny Tapeout project information
 project:
   title:        "tt6801: bit-serial MC6801 CPU"      # Project title
-  author:       "ccc-emulator project"
+  author:       "photon-cat"
   discord:      ""
   description:  "MC6801-instruction-set CPU, cycle-exact to the 6801 table, serial bus to an RP2040/FPGA memory+I/O server"
   language:     "Verilog"
-  clock_hz:     40000000       # E = clk / 16 (2.5 MHz at 40 MHz), less with READY waits
+  clock_hz:     20000000       # E = clk / 16 (1.25 MHz at 20 MHz); the CCC ECM needs 16.8 MHz
 
-  # How many tiles your design occupies? A single tile is about 167x108 uM.
-  tiles: "1x1"          # Valid values: 1x1, 1x2, 2x2, 3x2, 4x2, 6x2 or 8x2
+  # How many tiles your design occupies? A single tile is about 340x160 uM.
+  tiles: "1x1"          # Valid values: 1x1, 1x2, 2x2, 3x2, 4x2, 3x4 or 4x4
 
   # Your top module name must start with "tt_um_". Make it unique by including your github username:
-  top_module:  "tt_um_ccc6801"
+  top_module:  "tt_um_photon_cat_ccc6801"
 
   # List your project's source files here.
   # Source files must be in ./src and you must list each source file separately, one per line.
