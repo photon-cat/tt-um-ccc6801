@@ -6,12 +6,11 @@
 # Clock. The bus master generates clk itself (PIO side-set). Outputs are launched by the falling
 # edge, so posedge -> negedge paths get the high time only; no internal path starts at the falling
 # edge (the falling-edge flops drive only uo_out), so the low time constrains nothing inside the
-# tile. The clock is specified with a high time of 80 % of CLOCK_PERIOD (25 ns: 20 ns high, 5 ns
-# low), the shape the RP2040 bus master produces: every PIO setting it uses has a high time of
-# at least 20 ns (e.g. 133 MHz, H = 2: 22.5 ns; 150-250 MHz: 20 ns) and a period of at least
-# 25 ns. (70 % = 17.5 ns fails at the ss corner by 0.7 ns: the DO result path.) The TT mux's large
-# capacitance makes the duty cycle uncertain: 2.5 ns are taken off rise -> fall paths and 2 ns off
-# fall -> rise paths (as TinyQV).
+# tile. The clock is specified with a high time of 80 % of CLOCK_PERIOD. GF180: hardened at
+# CLOCK_PERIOD 60 (48 ns high); the half-cycle DO result path needs 56.4 ns high at max_ss, so the
+# declared clock is 72 ns (57.6 ns high), met at all nine corners (docs/design.md "GF180 timing").
+# The TT mux's large capacitance makes the duty cycle uncertain: 2.5 ns are taken off rise -> fall
+# paths and 2 ns off fall -> rise paths (as TinyQV).
 set period $::env(CLOCK_PERIOD)
 create_clock [get_ports clk] -name clk -period $period -waveform [list 0 [expr 0.8 * $period]]
 set clk_port [get_ports clk]
@@ -47,7 +46,9 @@ set_load [expr $::env(OUTPUT_CAP_LOAD) / 1000.0] [all_outputs]
 # clock low in phase 15, at least one PIO setup delay before the rising edge, and leaves them
 # alone for the whole following pass. Modelled as TinyQV does for inputs driven on the falling
 # edge: arriving 65 % of the period after the previous rising edge (35 % setup window), held for
-# at least 24 % of the period after it. rst_n: 1.5 ns as in TinyQV.
+# at least 24 % of the period after it. rst_n: 1.5 ns as in TinyQV. This bounds the tile's input
+# setup time only: the read turnaround in phase 15 (falling edge -> A15 out -> device -> uio_in)
+# is the device's budget and needs phase 15's low time stretched (docs/info.md).
 set_input_delay -clock $clocks -max [expr 0.65 * $period] [get_ports {ui_in[*] uio_in[*] ena}]
 set_input_delay -clock $clocks -min [expr 0.24 * $period] [get_ports {ui_in[*] uio_in[*] ena}]
 set_input_delay -clock $clocks 1.5 [get_ports rst_n]

@@ -1,7 +1,7 @@
 # tt6801: the CCC ECM's 6801 CPU in one Tiny Tapeout tile
 
-Detailed design notes. Written for the sky130 hardening of this design; the GF180 results are in the
-top-level README. The `sim/` and `harden.sh` flows need the parent emulator project, and the `rp2040/`
+Detailed design notes. Written for the sky130 hardening of this design; the submitted GF180 layout's
+timing is in "GF180 timing" below and in docs/info.md (the sky130 sections are kept as history). The `sim/` and `harden.sh` flows need the parent emulator project, and the `rp2040/`
 bus server described here is not published in this repo yet.
 
 `tt_um_photon_cat_ccc6801` is a CPU for the Motorola MC6801/6803 instruction set, small enough for a single
@@ -20,9 +20,9 @@ self-contained. `sim/` (lockstep against MAME's 6801 core, and the closed-loop e
 | Interrupts | RESET, NMI (edge), SWI, IRQ1 ($FFF8), IRQ2 with external vector select ($FFF0/$FFF2/$FFF4/$FFF6), WAI, RTI; one-instruction delay after CLI (with I set) and TAP |
 | On-chip 6801 peripherals | **not in the tile**: ports, timer, SCI and the internal RAM are served by the external bus device like memory |
 | Bus | serial address/data out, 8-bit parallel read data in; one pass of 16 clocks per E cycle |
-| Clock | E = clk / 16: 2.5 MHz at the signed-off 40 MHz (3.125 MHz at 50 MHz: typical corner only); READY or a stopped clock slows it to anything |
+| Clock | E = clk / 16: 868 kHz at the declared GF180 clock (72 ns, high >= 57.6 ns, all corners; phase 15's low time stretched, see "GF180 timing"); READY or a stopped clock slows it to anything |
 | Area (LibreLane, sky130_fd_sc_hd) | 163 flip-flops; 1,403 standard cells (excl. fill) in a 16,493 um2 core: 78.5 % utilisation (`runs/n25s`) |
-| Sign-off (TT 1x1 config, LibreLane 3.0.17, `runs/n25s`) | GDS with Magic DRC 0, route DRC 0, LVS clean, antenna 0; setup/hold met in all 9 corners at 40 MHz with the clock high 20 ns (worst setup +1.23 ns, hold +0.106 ns); 236 max-slew and 1 max-cap violations remain (see "Hardening") |
+| sky130 sign-off (history; TT 1x1 config, LibreLane 3.0.17, `runs/n25s`) | GDS with Magic DRC 0, route DRC 0, LVS clean, antenna 0; setup/hold met in all 9 corners at 40 MHz with the clock high 20 ns (worst setup +1.23 ns, hold +0.106 ns); 236 max-slew and 1 max-cap violations remain (see "Hardening") |
 
 ## Architecture
 
@@ -65,11 +65,15 @@ self-contained. `sim/` (lockstep against MAME's 6801 core, and the closed-loop e
   IRQ2 is high, the last cycle's opcode fetch is replaced by an internal cycle and the entry
   sequence (push PC, X, A, B, CC; set I; read the vector) runs instead of the next instruction:
   12 cycles, or 4 cycles out of WAI, as on the 6801. Priority NMI > IRQ1 > IRQ2. The decision after
-  TAP, and after CLI executed with I set, is skipped (the 6801's one-instruction delay). The
-  decision uses the I flag the instruction leaves, so SEI/CLI/TAP/RTI take effect at once.
+  TAP, and after CLI executed with I set, is skipped (the 6801's one-instruction delay); this
+  defers a pending NMI as well (by one instruction per TAP). The decision uses the I flag the
+  instruction leaves, so SEI/CLI/TAP/RTI take effect at once. LIC does not pulse for WAI: it next
+  pulses in the last cycle of the interrupt entry that ends the wait.
 * **Reset.** `rst_n` low: IR = SWI sequence at its vector step. The tile reads $FFFE/$FFFF and
   fetches the first opcode (3 bus cycles); A, B, X, SP are not reset (the 6801 does not either), CC
-  = $D0 (I set).
+  = $D0 (I set). Reset is synchronous: it takes effect at a rising edge with `rst_n` low (one is
+  enough; a pulse while the clock is stopped is missed). The rings keep rotating while the phase
+  counter is held, so A, B, X, SP after a warm reset are not the values before it.
 * **Undocumented opcodes.** They are not trapped. Each one behaves like the instruction group it
   sits in and always terminates (tested, see below):
 
@@ -79,7 +83,7 @@ self-contained. `sim/` (lockstep against MAME's 6801 core, and the closed-loop e
   | $41 $42 $45 $4B $4E, $51 $52 $55 $5B $5E | accumulator unchanged, N Z from it, V = C = 0 | 2 (illegal, 4) |
   | $61 $62 $65 $6B, $71 $72 $75 $7B | memory read and written back unchanged, N Z from it, V = C = 0 | 6 (illegal, 4) |
   | $87 $C7 (STA immediate) | A/B written to the operand byte's address, N Z, V = 0 | 2 (2) |
-  | $8F $CF $CD (STS/STX/STD immediate) | high byte written to the operand byte's address, low byte to T+1 (T = last temporary address; effectively undefined) | 3 (3, $CD: illegal, 4) |
+  | $8F $CF $CD (STS/STX/STD immediate) | high byte written to the operand byte's address, low byte to T+1 (T = last temporary address; effectively undefined); only one operand byte is consumed (MAME: two), so the byte after it is executed as an opcode | 3 (3, $CD: illegal, 4) |
 
   The C API wrapper flags MAME's illegal opcodes exactly like `libm6801` does (`illegal`,
   `illegal_pc`), so the board harness stops on them in the same way.
@@ -137,21 +141,28 @@ the next falling edge plus the minimum of that delay: a full clock period at the
   last bits). The device performs the access. On a read it drives `uio_in`, which must meet the
   setup time before the rising edge that ends phase 15 and the hold time after it; at all other
   times `uio_in` is ignored. The tile ignores read data after write and internal cycles.
-* READY and the interrupt lines are sampled at that same edge. READY=0 makes the following pass
-  idle: E stays low, BT = 0, nothing changes, and the AO/DO pins repeat the same cycle. The device
-  can keep READY low as long as it needs, and must have the read data valid at the edge where it
-  raises READY again.
+* READY, IRQ1, IRQ2 and VSEL are used at that same edge. READY=0 makes the following pass idle:
+  E stays low, BT = 0 and no state changes, but AO/DO do **not** repeat the request (AO shows the
+  address the address unit computes in the idle pass, e.g. the next one). The device must latch
+  the address, type and write data of the last active pass, can keep READY low as long as it
+  needs, and must have that read data valid at the edge where it raises READY again. READY itself
+  has the same setup time as the read data. A device can also hold READY low by default and raise
+  it only once the data is on `uio_in` (one idle pass per access, works with a free-running clock).
 * Alternatively the device owns the clock (the TT demo board's RP2040 does) and simply holds the
   clock low in phase 15 for as long as the access takes. It needs no READY, and E cycles stay
   exactly 16 clocks for the purposes of counting.
-* NMI needs a rising edge (two pass-boundary samples).
+* NMI is sampled at **every** rising edge, not only at pass boundaries: NMI low at one edge and
+  high at the next is an edge, so a pulse spanning any rising edge is an NMI. It is not
+  synchronised; change it only while the clock is low in phase 15, with the setup time below.
 * Because the outputs are launched by the falling edge, the logic before them gets only the
-  clock's high time. The clock may be asymmetric: the low time constrains nothing inside the
-  tile (see "Hardening" for the minimum high time).
+  clock's high time. The clock may be asymmetric: the low time constrains almost nothing inside
+  the tile (flop minimum pulse width), but phase 15's low time carries the device's whole read
+  turnaround (see "GF180 timing").
 * **Loopback.** LBO = LBI as captured at a rising edge, launched at the next falling edge: the
   same capture and launch flops as the bus. A master can measure its whole round trip (its
   output pad, the TT mux, the tile's clock-to-output, the TT mux back, its input pad) without
-  depending on the CPU state.
+  depending on the CPU state. LBI feeds one flop directly (setup about 0 ns), whereas read data
+  and READY go through decode logic (setup up to 15.2 ns at ss): calibrate with that margin.
 
 Reset and the first instruction:
 
@@ -166,8 +177,10 @@ BT,AO       |  0        | R $FFFE      | R $FFFF      | F (vector)   |
 Every active pass is one E cycle of a 6801 (E rises at phase 0 of active passes). A device that
 counts E pulses has exactly the 6801's E-cycle clock for its timer/SCI models; LIC marks instruction
 boundaries and BT = 3 marks opcode fetches (the 6801's instruction sync). With READY always 1 the
-tile runs at clk/16: 2.5 MHz at 40 MHz, so the CCC ECM's 1.048 MHz E can be met in real time from
-a 16.8 MHz clock, or by a faster clock plus READY throttling.
+tile runs at clk/16: 868 kHz at the declared 72 ns clock. The CCC ECM's 1.048 MHz E (954 ns per
+pass) needs about 59.6 ns per phase; at the slow corner the minimum high time in every phase plus
+a phase 15 stretched for the read turnaround gives about 961 ns (1.04 MHz), at the typical corner
+about 500 ns (2 MHz), so real time is expected on typical silicon only.
 
 ## Verification
 
@@ -266,6 +279,35 @@ hw/tt6801/sim/build.sh && hw/tt6801/sim/build/lockstep irq 1 3000 40     # by ha
 The tests skip cleanly without verilator (lockstep, system) or without iverilog/cocotb in
 `hw/.venv` (cocotb). Default runtime is about 15 s after the one-time model build (~1 min);
 the long mode takes about 4 minutes.
+
+## GF180 timing (submitted layout)
+
+OpenSTA on the final netlist and extracted SPEF of the submitted run, with `src/tt6801.sdc`
+(0.25 ns clock uncertainty, 2.5 ns rise->fall duty uncertainty, 5 % derating), all nine
+corners. The hardening target was CLOCK_PERIOD 60 (48 ns high), which max_ss misses by 8.4 ns on
+the half-cycle path IR -> decode -> DU result -> DO output flop; the declared clock is the one met
+at every corner:
+
+| | ss 125C 3.0V | tt 25C 3.3V | ff -40C 3.6V |
+|---|---|---|---|
+| minimum clock high time (posedge -> falling-edge output flops) | 56.4 ns | 29.5 ns | 18.1 ns |
+| minimum rising-to-rising period | 58.8 ns | 29.4 ns | 17.1 ns |
+| minimum period with an 80 % high clock | 70.5 ns | 36.9 ns | 22.7 ns |
+| falling edge to uo pin (max / min) | 8.3 / 5.6 ns | 4.3 / 2.9 ns | 2.5 / 1.7 ns |
+| uio_in / READY setup before the rising edge | 15.2 ns | 7.7 ns | 4.3 ns |
+| NMI / IRQ1 / IRQ2 / rst_n setup | 21.5 ns | 10.8 ns | 5.9 ns |
+| VSEL / LBI setup | 3.9 / 0.6 ns | 1.9 / 0.2 ns | 0.9 / 0.2 ns |
+| hold after the rising edge, any input | 1.8 ns (LBI; data 0.5) | 1.2 ns | 0.8 ns |
+| internal hold slack (after the 0.25 ns uncertainty) | +1.21 ns | +0.46 ns | +0.14 ns |
+
+Declared clock: 72 ns (13.89 MHz) with at least 57.6 ns high: +1.2 ns setup slack at max_ss.
+The read turnaround is not covered by the SDC's input model (inputs at 65 % of the period, i.e.
+before the falling edge that completes the address): with a zero-delay device phase 15's low time
+must be at least 8.3 + 15.2 = 23.5 ns at ss (12 ns at tt) plus the device's and the TT mux's delays,
+so the device stretches it or uses READY. max_ss also reports 514 max-slew (worst 7.3 ns against
+the 3 ns limit, on resizer fanout buffers inside the critical path; within the 10 ns liberty table
+range) and one max-cap/max-fanout violation (the clock root buffer, 0.257 pF / 16 against 0.2 pF /
+10); none on a clock pin.
 
 ## Hardening (sky130A, Tiny Tapeout 1x1)
 

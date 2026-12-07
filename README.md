@@ -8,6 +8,8 @@ The CPU is in src/tt6801.v. Pin names are in info.yaml. The bus protocol and des
 
 It has been checked in lockstep against the MAME 6801 core and has run the real engine computer firmware in simulation, cycle for cycle identical to the emulator. No silicon yet. Submitted to shuttle ttgf26e.
 
+Clock: 13.89 MHz (72 ns period, high for at least 57.6 ns), the period static timing meets at every GF180 corner, giving E = 868 kHz; the bus server stretches the low time of phase 15 to answer reads. Bus timing per corner is in docs/info.md.
+
 ---
 
 Build

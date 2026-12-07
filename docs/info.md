@@ -38,15 +38,48 @@ The tile is a bus master on a serial bus. Per pass (phase 0..15, PH15 = uo[5] hi
 All uo pins are flip-flops on the *falling* clock edge: phase *ph*'s value appears shortly after
 the falling edge inside phase *ph* and holds for one full clock. After phase 15's falling edge the
 address is complete: the device performs the access and presents the read data on uio[7:0]
-before the rising edge that ends phase 15. The tile captures uio[7:0], READY (ui[0]) and the
-interrupt lines only at that edge. READY = 0 inserts an idle pass (no E cycle), so a slow device
-can either drive READY or simply hold the clock low in phase 15 (the RP2040 provides the clock
-itself). The clock may be asymmetric: the tile needs a minimum high time, the low time is free.
+before the rising edge that ends phase 15. The tile uses uio[7:0], READY (ui[0]), IRQ1, IRQ2 and
+VSEL only at that edge. READY = 0 inserts an idle pass (no E cycle); during it the pins do not
+repeat the request, so the device must latch the address/type/data of the last active pass and
+return that read data at the edge where it raises READY again. NMI is sampled at *every* rising
+edge (a low-to-high change between any two edges is an NMI), so change NMI, like the other
+inputs, only while the clock is low in phase 15. Reset is synchronous: rst_n must be low for at
+least one rising clock edge (a reset pulse while the clock is stopped is not seen; use 16 clocks).
 After reset the tile reads the vector at $FFFE/$FFFF and starts.
 
+Timing (GF180 sign-off STA of the submitted layout, worst of the RC corners, including 0.25 ns
+clock uncertainty and 5 % derating; tile pins only, without the TT mux and pads):
+
+| | ss 125C 3.0V | tt 25C 3.3V | ff -40C 3.6V |
+|---|---|---|---|
+| minimum clock high time | 56.4 ns | 29.5 ns | 18.1 ns |
+| minimum rising-to-rising period | 58.8 ns | 29.4 ns | 17.1 ns |
+| minimum period with an 80 % high clock | 70.5 ns | 36.9 ns | 22.7 ns |
+| falling edge to uo valid (max / min) | 8.3 / 5.6 ns | 4.3 / 2.9 ns | 2.5 / 1.7 ns |
+| uio / READY setup before the rising edge | 15.2 ns | 7.7 ns | 4.3 ns |
+| NMI / IRQ1 / IRQ2 / rst_n setup | 21.5 ns | 10.8 ns | 5.9 ns |
+| hold after the rising edge (any input) | 1.8 ns | 1.2 ns | 0.8 ns |
+
+The declared clock is 13.89 MHz: 72 ns with the clock high for at least 57.6 ns (met at every
+corner; E = 868 kHz with READY=1). The low time inside the tile needs only a few ns, but in phase
+15 the device has to answer within it: the address is complete only after the falling edge, so
+phase 15's low time must be at least clock-to-output + read-data setup + the device's own and the
+mux delays (23.5 ns at ss, 12 ns at tt for a zero-delay device). A free-running 80/20 clock does
+not leave that, so the device either stretches the low time of phase 15 (the RP2040 owns the
+clock) or holds READY low by default and raises it once the data is on uio. With the minimum high
+time in every phase and phase 15 stretched, E reaches about 1.04 MHz at the slow corner and about
+2 MHz at the typical corner. The loopback (LBI -> LBO) measures the round trip, but LBI's own setup
+time is near 0: it does not bound the read-data and READY setup in this table.
+
 A minimal test: hold READY=1, return $01 (NOP) for every read except $FFFE/$FFFF, and watch an
-opcode fetch (BT=3) every second pass with the address counting up by one. The tile is signed off
-at 40 MHz with the clock high for 20 ns of the 25 ns period (E = 2.5 MHz).
+opcode fetch (BT=3) every second pass with the address counting up by one.
+
+Known differences from a 6801 and caveats: LIC does not pulse for WAI (it next pulses at the end of
+the interrupt entry); the undocumented immediate stores ($8F, $CF, $CD) write their high byte over
+the operand byte and the low byte to a stray address, and take one operand byte (MAME: two), so the
+next byte is executed as an opcode; TAP and CLI (with I set) defer
+NMI as well as IRQ by one instruction; A, B, X and SP are not reset and may change during a warm
+reset.
 
 ## External hardware
 

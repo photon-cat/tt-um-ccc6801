@@ -20,6 +20,7 @@
   "CLOCK_PERIOD": 60,
 
   "//": "tt6801: outputs are falling-edge flops; tt6801.sdc gives the clock an 80 % high time.",
+  "//": "tt6801: hardened with a 60 ns target; the declared clock (info.yaml) is 72 ns, the period met at all nine corners.",
   "PNR_SDC_FILE": "dir::tt6801.sdc",
   "SIGNOFF_SDC_FILE": "dir::tt6801.sdc",
 
